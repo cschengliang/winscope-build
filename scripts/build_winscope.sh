@@ -70,6 +70,24 @@ end
 
 # 5. App bundle (Angular CLI production build).
 step "Winscope app"
+# Some AOSP snapshots (e.g. android-17.0.0_r2) import getWebglUnsupportedHelp from
+# @compat/env/warnings without exporting the AOSP stub in src/compat/env/warnings.ts.
+if [ -f src/compat/env/warnings.ts ] \
+  && grep -rq "getWebglUnsupportedHelp" src/ \
+  && ! grep -q "getWebglUnsupportedHelp" src/compat/env/warnings.ts; then
+  cat <<'EOF' >> src/compat/env/warnings.ts
+
+export interface WebglUnsupportedHelp {
+  url: string;
+  linkText: string;
+  description: string;
+}
+
+export function getWebglUnsupportedHelp(): WebglUnsupportedHelp | undefined {
+  return undefined;
+}
+EOF
+fi
 npm run build:app
 # Angular's application builder (Android 17 r2+) outputs browser assets under dist/prod/browser/.
 # Flatten them into dist/prod/ so packaging and local serving stay uniform.
