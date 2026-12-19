@@ -48,7 +48,11 @@ step "Trace processor"
 cd "$PERFETTO"
 rm -rf trace_processor_build
 ./tools/gn gen trace_processor_build --args='is_debug=false skip_buildtools_check=true'
-./ui/node ui/build.js --out trace_processor_build --no-depscheck --no-override-gn-args
+if [ -f ui/build.mjs ]; then
+  ./ui/node ui/build.mjs --out trace_processor_build --no-depscheck --no-override-gn-args
+else
+  ./ui/node ui/build.js --out trace_processor_build --no-depscheck --no-override-gn-args
+fi
 end
 
 # 4. Winscope protos, then copy the trace processor where Winscope expects it.
@@ -67,6 +71,12 @@ end
 # 5. App bundle (Angular CLI production build).
 step "Winscope app"
 npm run build:app
+# Angular's application builder (Android 17 r2+) outputs browser assets under dist/prod/browser/.
+# Flatten them into dist/prod/ so packaging and local serving stay uniform.
+if [ ! -f dist/prod/index.html ] && [ -f dist/prod/browser/index.html ]; then
+  cp -a dist/prod/browser/. dist/prod/
+  rm -rf dist/prod/browser
+fi
 # Make sure the served engine files are present either way.
 cp -n deps_build/trace_processor/to_be_served/* dist/prod/ 2>/dev/null || true
 [ -f dist/prod/winscope_proxy.py ] || cp src/adb/winscope_proxy.py dist/prod/
